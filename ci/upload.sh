@@ -14,7 +14,7 @@ printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$API_PRIVATE_KEYS_DIR/AuthKey_$KEY_I
 
 IPA=$(ls build/export/*.ipa)
 # altool has sometimes reported errors and still exited 0, so its output is checked too.
-xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID" 2>&1 | tee build/upload.log
+xcrun altool --upload-package "$IPA" --api-key "$KEY_ID" --api-issuer "$ISSUER_ID" 2>&1 | tee build/upload.log
 if grep -qiE 'UPLOAD FAILED|\*\*\* Error|ERROR ITMS' build/upload.log; then
   echo "::error::App Store Connect refused the upload. The reason is above."; exit 1
 fi

@@ -34,8 +34,6 @@ jobs:
           app=build/dd/Build/Products/Release-iphoneos/MusicTrackProbe.app
           plutil -p "$app/Info.plist"
           ls "$app"
-      - name: Upload tool options
-        run: xcrun altool --help 2>&1 || true
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
