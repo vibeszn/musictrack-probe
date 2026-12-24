@@ -1,0 +1,15 @@
+# Exported logs list your music; keys and certificates must never be committed
+logs/
+*.p8
+*.p12
+*.cer
+*.key
+*.csr
+*.pem
+*.mobileprovision
+*.ipa
+*.xcarchive
+# Made by XcodeGen on the runner
+*.xcodeproj
+Generated/
+build/

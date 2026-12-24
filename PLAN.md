@@ -1,0 +1,330 @@
+# MusicTrack Probe: plan
+
+Status: **approved 2026-12-24**; milestone 1 in progress.
+
+A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
+control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
+
+## Decisions
+
+| Topic | Choice |
+|---|---|
+| Repository | Public, `vibeszn/musictrack-probe` |
+| Bundle ID | `com.vibeszn.musictrackprobe` |
+| Project | XcodeGen 2.49.1 (pinned, checksum checked) and `project.yml` |
+| Xcode | 27.2 on GitHub's `xcode-27` runner; fallback `macos-26` with Xcode 26.6 |
+| Minimum iOS | 27.0, iPhone only |
+| Signing | Apple Distribution certificate and App Store profile, made on Windows |
+| Upload key | App Store Connect team key, **Developer** role |
+| MusicKit token | Automatic. No MusicKit `.p8` in the app, repository or secrets |
+| Dependencies | None in the app |
+
+**Test devices:** iPhone 18 Pro Max and iPad Pro 13-inch M4 (both iOS/iPadOS 27.4 public beta), MacBook Pro M4 Pro
+(release macOS, Music app only). AutoMix on, crossfade off, Use Listening History on.
+
+**Beta caveat:** a failure on 27.4 could be a beta bug. Every log records the iOS build, and RESULTS.md will mark
+surprising failures as "seen on a beta".
+
+**Test albums**
+
+| Album | Used for |
+|---|---|
+| To Pimp a Butterfly | Control: an ordinary album |
+| Hybrid Theory (20th Anniversary Edition) | A large edition: disc and track order, similar titles |
+| 02/06/16 AT&T Park San Francisco, CA | Expected to have no catalog version; the app checks this first |
+
+## What being public exposes
+
+- Code, this plan, RESULTS.md, build logs, and the bundle ID.
+- **Your legal name, unless hidden.** On an individual membership, the certificate is named
+  "Apple Distribution: Your Name (TEAMID)", and build tools print it. The workflow will mask the certificate name, your
+  name and the team ID before building. The signed app and profile contain them too, so neither is ever saved as a
+  downloadable artifact.
+- Commit email: commits will use GitHub's no-reply address.
+- Exported logs list your music. They go in `logs/`, which git ignores. RESULTS.md quotes only the lines it needs, and
+  you review it before it is pushed.
+
+## Screens
+
+A plain tab bar. Every screen shows raw values and full error text (type, domain, code and description).
+
+### 1. Playlist
+- Create "MusicTrack Probe Playlist"; add an album; remove an album with `edit(_:items:)`; empty; refill.
+- **Compare**: expected order against the order read back, with the first difference shown.
+- **Find after reinstall**: finds the playlist when the saved ID is gone, then tries an edit to test ownership.
+- **Library check**: confirms every song used is still in the library.
+
+**Safety rule:** all writes go through one function. It refuses unless the name is exactly "MusicTrack Probe
+Playlist" *and* the ID matches the saved one. After a reinstall, the description must also contain the probe's marker,
+and you must confirm the playlist on screen. If two match, it stops.
+
+### 2. Counts
+- Choose an album. Each track shows MediaPlayer's `playCount`, `skipCount` and `lastPlayedDate` beside MusicKit's
+  `playCount` and `lastPlayedDate`. "nil" and "0" are shown differently.
+- **Snapshot** with a label, then **Compare** any two: what changed and when.
+- **IDs**: `persistentID`, `playbackStoreID`, MusicKit ID, catalog ID and ISRC, plus how each track matched: ID, ISRC,
+  title and length, or none.
+- **Apple Music API IDs**: reads the same album through MusicKit's own Apple Music API request to get the `l.…` and
+  `i.…` IDs MusicTrack stores. This tests matching without touching your server.
+- A test label and an AutoMix on/off switch, which you set by hand because the app can't read that setting.
+
+### 3. Playback
+- Play an album from track 1; play an album next; add several albums in order.
+- "Next" and "add" each have two buttons: MusicKit `insert`, and MediaPlayer `prepend`/`append`.
+- After each action the app asks what the Music app's queue shows: **Right**, **Wrong** or a note. Apps can't read
+  that queue.
+
+### 4. Log
+- Every action with timestamp, app build, iOS build, raw values and errors.
+- **Export** through the share sheet as one JSON file. **Clear** asks first.
+- Milestone 5 adds the background refresh list here.
+
+## Files
+
+```text
+project.yml                      XcodeGen project, Info.plist values, version
+PLAN.md  RESULTS.md  README.md
+.gitignore                       logs/, *.p8, *.p12, *.cer, *.key, *.csr, *.mobileprovision, *.xcodeproj
+.github/workflows/build.yml
+Sources/
+  ProbeApp.swift                 app and tabs
+  Access.swift                   MusicKit and media library permission
+  Library.swift                  finds albums in both frameworks, matches tracks
+  PlaylistScreen.swift  PlaylistGuard.swift
+  CountsScreen.swift  Snapshots.swift
+  PlaybackScreen.swift
+  LogStore.swift  LogScreen.swift
+  BackgroundRefresh.swift        milestone 5
+  Assets.xcassets                1024 px app icon, no transparency
+  PrivacyInfo.xcprivacy
+```
+
+## Workflow
+
+One file, `build.yml`, with two jobs:
+
+| Job | Starts when | Does | Secrets |
+|---|---|---|---|
+| `check` | A push changes the app, `project.yml` or the workflow | Compiles without signing | None |
+| `testflight` | **You** click Run workflow, then approve | Signs, archives, uploads | From the `testflight` environment |
+
+I can't compile Swift on Windows, so `check` catches mistakes before they cost you an upload.
+
+- **Limits:** `check` stops after 15 minutes and `testflight` after 25. A newer push cancels an older `check`. Uploads
+  queue instead of cancelling, so one is never cut off halfway.
+- **Secrets:** the environment only accepts the `main` branch and needs your approval on each run. Nothing runs with
+  secrets on a pull request. Actions are pinned to full commit hashes.
+- **Signing:** certificate and profile go into a temporary keychain, deleted at the end even after a failure.
+- **Upload:** `xcrun altool` with the API key. Its option names differ between Xcode versions, so the workflow checks
+  `altool`'s help on the runner first.
+- **Build number:** `run number.attempt`, so a re-run is never a duplicate.
+- **On failure:** the full log stays readable, with names and secrets masked.
+
+First-upload blockers handled in `project.yml`:
+
+| Blocker | Setting |
+|---|---|
+| Apple Music permission | `NSAppleMusicUsageDescription` |
+| Export compliance | `ITSAppUsesNonExemptEncryption` = false (the app adds no encryption of its own) |
+| App icon | 1024 px, no transparency |
+| Privacy manifest | Declares the app's use of UserDefaults |
+
+## Your checklist
+
+Keep every key, certificate and password out of the chat. If a step looks different from this, send me the wording
+or a screenshot with nothing secret in it.
+
+### A. Apple (can be done before any code exists)
+
+1. **Agreements.** Open [App Store Connect](https://appstoreconnect.apple.com) → Business and accept any pending
+   agreement. A pending one blocks new apps.
+
+2. **App ID.** In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), click **+** →
+   App IDs → App.
+   - Description: `MusicTrack Probe`
+   - Bundle ID: **Explicit**, `com.vibeszn.musictrackprobe`
+   - **App Services** tab: tick **MusicKit**, then Continue → Register
+
+3. **Look for an existing certificate.** Open
+   [Certificates](https://developer.apple.com/account/resources/certificates/list). If there is already an
+   "Apple Distribution" one, leave it alone and tell me. Don't revoke it. It's only usable with its original private
+   key, so we'd normally still make a new one.
+
+4. **Make a certificate request.** Run these in PowerShell, one at a time, in the same window:
+
+   ```powershell
+   $dir = "$HOME\apple-signing"; New-Item -ItemType Directory -Force $dir
+   ```
+   ```powershell
+   $ssl = "C:\Program Files\Git\usr\bin\openssl.exe"
+   ```
+   ```powershell
+   & $ssl req -new -newkey rsa:2048 -noenc -keyout "$dir\dist.key" -out "$dir\dist.csr" -subj "/CN=MusicTrack Probe/C=US"
+   ```
+
+5. **Create the certificate.** Certificates → **+** → **Apple Distribution** → upload `dist.csr` → download it, and
+   save it as `distribution.cer` in the `apple-signing` folder.
+
+6. **Combine it with its key.** The last command asks you to invent an export password. Keep it in your password
+   manager.
+
+   ```powershell
+   & $ssl x509 -inform DER -in "$dir\distribution.cer" -out "$dir\dist.pem"
+   ```
+   ```powershell
+   & $ssl pkcs12 -export -inkey "$dir\dist.key" -in "$dir\dist.pem" -out "$dir\dist.p12" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+   ```
+
+   The older encryption is deliberate: macOS can refuse OpenSSL 3's default format.
+
+7. **Create the profile.** [Profiles](https://developer.apple.com/account/resources/profiles/list) → **+** →
+   Distribution → **App Store Connect** → choose the MusicTrack Probe App ID → choose the new certificate → name it
+   `MusicTrack Probe App Store` → download it, and save it as `probe.mobileprovision` in the same folder.
+
+8. **App record.** App Store Connect → Apps → **+** → New App.
+   - Platform iOS, name `MusicTrack Probe`, your language, bundle ID from step 2, SKU `musictrack-probe`, Full Access
+   - If the name is taken, use any other. It doesn't affect the app.
+
+9. **Upload key.** App Store Connect → Users and Access → Integrations → App Store Connect API → **Team Keys** → **+**.
+   - Name `musictrack-probe-ci`, access **Developer** only
+   - Download the `.p8` once (Apple won't offer it again) into the same folder
+   - Note the **Key ID** and **Issuer ID** shown on that page
+   - If the page first asks you to request API access, do that
+
+10. **Internal tester.** In the app's **TestFlight** tab, click **+** beside Internal Testing. Name the group `Me`,
+    tick **Enable automatic distribution**, and add yourself. Install Apple's TestFlight app on the iPhone.
+
+### B. GitHub (after I create the repository, at the start of milestone 1)
+
+11. **Add the secrets.** I create the repository and the `testflight` environment first. You then run these in the
+    same PowerShell window as step 4 (otherwise run its first command again). They go straight to GitHub.
+
+    ```powershell
+    $to = @("--env","testflight","--repo","vibeszn/musictrack-probe")
+    ```
+    ```powershell
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$dir\dist.p12")) | gh secret set DIST_P12_BASE64 @to
+    ```
+    ```powershell
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$dir\probe.mobileprovision")) | gh secret set PROFILE_BASE64 @to
+    ```
+    ```powershell
+    Get-Content -Raw (Get-Item "$dir\AuthKey_*.p8").FullName | gh secret set ASC_KEY_P8 @to
+    ```
+
+    These three ask you to paste the value into the terminal prompt:
+
+    ```powershell
+    gh secret set DIST_P12_PASSWORD @to
+    ```
+    ```powershell
+    gh secret set ASC_KEY_ID @to
+    ```
+    ```powershell
+    gh secret set ASC_ISSUER_ID @to
+    ```
+
+    Prefer the browser? Repository → Settings → Environments → testflight → Add environment secret.
+
+12. **Each upload.** Repository → Actions → Build → **Run workflow** → approve it when GitHub asks.
+
+13. **Clean up.** Once milestone 1 works, delete `dist.key`, `dist.csr` and `dist.pem`. Keep `dist.p12` and its
+    password somewhere safe.
+
+## Milestones
+
+Each ends with a commit, and I wait for your go-ahead. Nothing counts as working until you confirm it on your phone.
+
+### 1. Empty app on your iPhone
+One screen showing the app name, version, build and iOS version. No music code.
+**Done when** it builds, signs, uploads, installs through TestFlight and opens. No feature work before that.
+
+### 2. Log, album picker and counts (question 2)
+First because it only reads: nothing in your library can change. It also shows whether the AT&T Park album really has
+no catalog version, which questions 1 and 3 depend on.
+**Done when** all three albums load in both frameworks, two snapshots compare, and the log exports.
+
+### 3. Playlist (question 1)
+**Done when** you have run the playlist script below. Installing this build over milestone 2 is not the update test;
+that needs a playlist made by an earlier build, so it happens when milestone 4 arrives.
+
+### 4. Playback (question 3)
+**Done when** you have run the playback script, and the playlist update test.
+
+### 5. Background refresh (optional)
+Asks iOS for a refresh about every hour and logs each real run. Leave it for 3 to 5 days without force-quitting the
+app. It doesn't hold up RESULTS.md: if you want results sooner, they can be added afterwards.
+
+### 6. RESULTS.md
+Written from your exported logs. No further build.
+
+## Test scripts
+
+### Counts
+Start each test from the **Music app**, using a different track each time. Take a snapshot before and after, wait a
+minute after each play, and take another if nothing changed.
+
+| # | Do this | What it tells us |
+|---|---|---|
+| 1 | Play one track fully, AutoMix **on** | Whether AutoMix blocks counting (reported on iOS 26) |
+| 2 | Play one track fully, AutoMix **off** | The baseline |
+| 3 | Skip after about 5 seconds | Whether `skipCount` rises |
+| 4 | Skip about 10 seconds before the end | Whether that is a skip, a play or neither |
+| 5 | Play a track fully twice | Whether replays count |
+| 6 | Play a downloaded track in Airplane Mode; snapshot offline, then online | Offline plays |
+| 7 | Play a track on the Mac, and another on the iPad; snapshot after 5 minutes, 1 hour and the next day | Plays elsewhere |
+| 8 | Repeat 2 and 3 with an AT&T Park track | Library-only songs |
+
+If test 1 fails and test 2 works, AutoMix is a real limit for you, as you normally leave it on.
+
+### Playlist
+1. Create it with all three albums. Compare.
+2. Remove the middle album. Compare: are the rest in order?
+3. Empty it, then refill it. Compare both times.
+4. Close and reopen the app, then edit.
+5. Check the iPad and Mac: do the removals show, and how long did they take?
+6. Library check: is every song still in your library?
+7. After the next TestFlight update, edit again.
+8. **Export the log first, because deleting the app deletes it.** Delete, reinstall, find the playlist, then edit.
+
+If a step fails with all three albums, repeat it without AT&T Park. That shows whether library-only songs caused it.
+
+### Playback
+1. Play To Pimp a Butterfly from track 1.
+2. While it plays, add AT&T Park to play next, with each method.
+3. Add the other two albums in order, with each method.
+4. Play AT&T Park from track 1.
+5. Force-quit the probe mid-song: does the music continue, and does it reach the next track?
+6. Repeat step 2 with nothing playing.
+
+If adding to the queue fails, one more test: replace the whole queue with several albums at once.
+
+## Time and cost
+
+Build times are my guesses until milestone 1 gives real ones.
+
+| | Runs | Minutes each | Total |
+|---|---|---|---|
+| `check` | about 25 | about 3 | 75 |
+| `testflight` | about 10 | about 7 | 70 |
+| **All** | **35** | | **about 145 macOS minutes** |
+
+- **Cost: $0.** Standard runners are free for public repositories, and none of this touches MusicTrack's allowance. If
+  the repository were private, it would be about $9 at $0.062 per minute.
+- Apple also processes each upload before TestFlight offers it. I'll record that wait for RESULTS.md.
+- After two failed attempts at the same problem, I stop and tell you.
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| The Developer key can't upload | Show you the error first. The next step up is App Manager, not Admin |
+| MusicKit can't edit library-only songs | A finding, not a bug: record the error and test without them |
+| Adding to the Music app's queue isn't allowed | Test replacing the whole queue instead |
+| iOS 27.4 beta misbehaves | Repeat on a later beta before calling it a "no" |
+| A runner image drops Xcode 27.2 | Move to the nearest stable 27.x |
+
+## When it's over
+
+Revoke the upload key and the distribution certificate (if nothing else uses it), delete the GitHub secrets, delete
+"MusicTrack Probe Playlist", and archive the repository. I'll list the exact steps in RESULTS.md.

@@ -1,0 +1,40 @@
+# XcodeGen turns this into MusicTrackProbe.xcodeproj on the runner. Signing settings come from the workflow.
+name: MusicTrackProbe
+options:
+  bundleIdPrefix: com.vibeszn
+  deploymentTarget:
+    iOS: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"   # the workflow sets the real build number
+targets:
+  MusicTrackProbe:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vibeszn.musictrackprobe
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: MT Probe
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSAppleMusicUsageDescription: Reads play counts for albums you choose, makes one test playlist, and controls playback.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+schemes:
+  MusicTrackProbe:
+    build:
+      targets:
+        MusicTrackProbe: all
+    archive:
+      config: Release
