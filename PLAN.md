@@ -1,6 +1,6 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 not started.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 built, waiting for tests on the phone.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -19,10 +19,10 @@ control. It never contacts the MusicTrack server and never edits a playlist it d
 | MusicKit token | Automatic. No MusicKit `.p8` in the app, repository or secrets |
 | Dependencies | None in the app |
 
-**Test devices:** iPhone 18 Pro Max and iPad Pro 13-inch M4 (both iOS/iPadOS 27.4 public beta), MacBook Pro M4 Pro
+**Test devices:** iPhone 18 Pro Max (iOS 27.3 beta, 24C5037i) and iPad Pro 13-inch M4 (beta, version to confirm), MacBook Pro M4 Pro
 (release macOS, Music app only). AutoMix on, crossfade off, Use Listening History on.
 
-**Beta caveat:** a failure on 27.4 could be a beta bug. Every log records the iOS build, and RESULTS.md will mark
+**Beta caveat:** a failure on a beta could be a beta bug. Every log records the iOS build, and RESULTS.md will mark
 surprising failures as "seen on a beta".
 
 **Test albums**
@@ -86,6 +86,7 @@ project.yml                      XcodeGen project, Info.plist values, version
 PLAN.md  RESULTS.md  README.md
 .gitignore                       logs/, *.p8, *.p12, *.cer, *.key, *.csr, *.mobileprovision, *.xcodeproj
 .github/workflows/build.yml
+ci/                              build scripts, and test/main.swift for the logic in Models.swift
 Sources/
   ProbeApp.swift                 app and tabs
   Access.swift                   MusicKit and media library permission
@@ -94,6 +95,7 @@ Sources/
   CountsScreen.swift  Snapshots.swift
   PlaybackScreen.swift
   LogStore.swift  LogScreen.swift
+  Models.swift                   readings, track matching and snapshot comparison
   BackgroundRefresh.swift        milestone 5
   Assets.xcassets                1024 px app icon, no transparency
   PrivacyInfo.xcprivacy
@@ -239,8 +241,7 @@ Each ends with a commit, and I wait for your go-ahead. Nothing counts as working
 One screen showing the app name, version, build and iOS version. No music code.
 **Done when** it builds, signs, uploads, installs through TestFlight and opens. No feature work before that.
 
-**Result, 2026-12-25:** done. Build 3.1 opened on the iPhone, which reported iOS 27.3.0 (24C5037i), not the 27.4 beta
-listed under Test devices. Check that before testing.
+**Result, 2026-12-25:** done. Build 3.1 opened on the iPhone, which was still on the iOS 27.3 beta (24C5037i).
 
 - `check` runs: 58 s and 46 s.
 - `testflight` run: 2 min 16 s, of which archive and export took 40 s and the upload 77 s.
@@ -330,7 +331,7 @@ These were guesses made before milestone 1. Its real runs were shorter: about 1 
 | The Developer key can't upload | Show you the error first. The next step up is App Manager, not Admin |
 | MusicKit can't edit library-only songs | A finding, not a bug: record the error and test without them |
 | Adding to the Music app's queue isn't allowed | Test replacing the whole queue instead |
-| iOS 27.4 beta misbehaves | Repeat on a later beta before calling it a "no" |
+| The iOS beta misbehaves | Repeat on a later beta before calling it a "no" |
 | A runner image drops Xcode 27.2 | Move to the nearest stable 27.x |
 
 ## When it's over
