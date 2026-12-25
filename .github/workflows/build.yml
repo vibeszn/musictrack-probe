@@ -25,6 +25,11 @@ jobs:
           persist-credentials: false
       - name: Choose Xcode and make the project
         run: bash ci/prepare.sh
+      - name: Test the matching and comparing logic
+        run: |
+          mkdir -p build
+          xcrun --sdk macosx swiftc Sources/Models.swift ci/test/main.swift -o build/logic-test
+          build/logic-test
       - name: Compile without signing
         run: |
           xcodebuild build -project MusicTrackProbe.xcodeproj -scheme MusicTrackProbe -configuration Release \
