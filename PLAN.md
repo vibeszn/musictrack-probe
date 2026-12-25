@@ -1,6 +1,6 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 in progress.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 not started.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -239,6 +239,14 @@ Each ends with a commit, and I wait for your go-ahead. Nothing counts as working
 One screen showing the app name, version, build and iOS version. No music code.
 **Done when** it builds, signs, uploads, installs through TestFlight and opens. No feature work before that.
 
+**Result, 2026-12-25:** done. Build 3.1 opened on the iPhone, which reported iOS 27.3.0 (24C5037i), not the 27.4 beta
+listed under Test devices. Check that before testing.
+
+- `check` runs: 58 s and 46 s.
+- `testflight` run: 2 min 16 s, of which archive and export took 40 s and the upload 77 s.
+- Upload finished at 00:58 Pacific and the app was open by 01:31, so Apple's processing plus installing took at most
+  33 minutes. The exact processing time wasn't recorded.
+
 ### 2. Log, album picker and counts (question 2)
 First because it only reads: nothing in your library can change. It also shows whether the AT&T Park album really has
 no catalog version, which questions 1 and 3 depend on.
@@ -301,7 +309,8 @@ If adding to the queue fails, one more test: replace the whole queue with severa
 
 ## Time and cost
 
-Build times are my guesses until milestone 1 gives real ones.
+These were guesses made before milestone 1. Its real runs were shorter: about 1 minute for `check`, 2 to 3 for
+`testflight`.
 
 | | Runs | Minutes each | Total |
 |---|---|---|---|
