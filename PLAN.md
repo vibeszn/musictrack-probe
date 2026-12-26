@@ -1,6 +1,6 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 built, waiting for tests on the phone.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 works on the phone, with three small checks open.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -19,7 +19,7 @@ control. It never contacts the MusicTrack server and never edits a playlist it d
 | MusicKit token | Automatic. No MusicKit `.p8` in the app, repository or secrets |
 | Dependencies | None in the app |
 
-**Test devices:** iPhone 18 Pro Max (iOS 27.3 beta, 24C5037i) and iPad Pro 13-inch M4 (beta, version to confirm), MacBook Pro M4 Pro
+**Test devices:** iPhone 18 Pro Max (iOS 27.4 beta, 24D5036l, since milestone 2) and iPad Pro 13-inch M4 (beta, version to confirm), MacBook Pro M4 Pro
 (release macOS, Music app only). AutoMix on, crossfade off, Use Listening History on.
 
 **Beta caveat:** a failure on a beta could be a beta bug. Every log records the iOS build, and RESULTS.md will mark
@@ -252,6 +252,18 @@ One screen showing the app name, version, build and iOS version. No music code.
 First because it only reads: nothing in your library can change. It also shows whether the AT&T Park album really has
 no catalog version, which questions 1 and 3 depend on.
 **Done when** all three albums load in both frameworks, two snapshots compare, and the log exports.
+
+**Result, 2026-12-26:** done, build 5.2 on iOS 27.4 beta (24D5036l). Early findings, one try each unless noted:
+
+- Full plays counted with AutoMix on and off, twice in a row, and in Airplane Mode. 5-second skips raised `skipCount`.
+- MusicKit's play counts and dates matched MediaPlayer's. MusicKit has no skip count.
+- `playParameters` in MusicKit carries both the `i.` ID and MediaPlayer's `persistentID` (all 254 track readings), and
+  the `i.` ID equals the Apple Music API's. Apple doesn't document this.
+- In Airplane Mode, MediaPlayer listed only the downloaded track. A missing track must never be read as "removed".
+- A play on another device reached the iPhone between 60 and 119 minutes later.
+- One Apple Music API request returned an empty body; a later one worked.
+
+Open: Read IDs for AT&T Park, the second device's play in test 7, and what differed between the two tries of test 4.
 
 ### 3. Playlist (question 1)
 **Done when** you have run the playlist script below. Installing this build over milestone 2 is not the update test;
