@@ -25,10 +25,15 @@ jobs:
           persist-credentials: false
       - name: Choose Xcode and make the project
         run: bash ci/prepare.sh
-      - name: Test the matching and comparing logic
+      - name: Only PlaylistGuard may change the library
+        run: |
+          if grep -nE 'MusicLibrary\.shared|MPMediaPlaylist|addItem|getPlaylist|httpMethod' Sources/*.swift | grep -v '^Sources/PlaylistGuard.swift:'; then
+            echo "::error::A library write or write-capable call is outside PlaylistGuard.swift"; exit 1
+          fi
+      - name: Test the matching, comparing and safety logic
         run: |
           mkdir -p build
-          xcrun --sdk macosx swiftc Sources/Models.swift ci/test/main.swift -o build/logic-test
+          xcrun --sdk macosx swiftc Sources/Models.swift Sources/PlaylistLogic.swift ci/test/main.swift -o build/logic-test
           build/logic-test
       - name: Compile without signing
         run: |

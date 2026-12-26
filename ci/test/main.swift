@@ -1,4 +1,4 @@
-// Checks the matching and comparing logic. Run by the check job: swiftc Sources/Models.swift ci/test/main.swift
+// Checks the matching and comparing logic. Run by the check job: swiftc Sources/Models.swift Sources/PlaylistLogic.swift ci/test/main.swift
 import Foundation
 
 var failures = 0
@@ -56,6 +56,39 @@ expect(changes(from: after, to: copy).isEmpty && copy.rows == after.rows, "a sav
 expect(before.json.pretty.contains("\"playCount\" : null"), "nil is exported as null")
 let raw = JSONValue.object(["a": .int(1), "b": .double(1.5), "c": .bool(true), "d": .null, "e": .array([.string("s")])])
 expect(try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(raw)) == raw, "JSON reads back the same")
+
+// Playlist safety rules
+func facts(_ ids: Set<String>, _ name: String = ProbePlaylist.name, marker: Bool = true) -> PlaylistFacts {
+    PlaylistFacts(ids: ids, name: name, hasMarker: marker)
+}
+func refused(_ d: Decision) -> Bool { if case .refused = d { return true } else { return false } }
+let other = facts(["p.9"], "MusicTrack Listening")
+expect(mayEdit(savedIDs: ["p.1"], found: [other, facts(["p.1", "55"])]) == .allowed(1), "edits our playlist")
+expect(refused(mayEdit(savedIDs: ["p.9"], found: [other])), "never edits another name, even with a saved ID")
+expect(refused(mayEdit(savedIDs: ["p.1"], found: [facts(["p.2"])])), "never edits our name with another ID")
+expect(refused(mayEdit(savedIDs: [], found: [facts(["p.1"])])), "never edits without a saved ID")
+expect(refused(mayEdit(savedIDs: ["p.1"], found: [facts(["p.1"]), facts(["p.2"])])), "never edits when two match")
+expect(refused(mayEdit(savedIDs: ["p.1"], found: [facts(["p.1"], "musictrack probe playlist")])), "the name must be exact")
+expect(mayAdopt(found: [other, facts(["p.1"])]) == .allowed(1), "adopts one marked playlist")
+expect(refused(mayAdopt(found: [facts(["p.1"], marker: false)])), "never adopts without the marker")
+expect(refused(mayAdopt(found: [facts(["p.1"]), facts(["p.2"])])), "never adopts when two match")
+expect(mayCreate(found: [other]) == .allowed(0) && refused(mayCreate(found: [facts(["p.1"])])), "creates only one")
+
+// Playlist comparing
+func pt(_ id: String, _ title: String = "t", catalog: String? = nil, length: Double = 100) -> PlaylistTrack {
+    PlaylistTrack(ids: [id], catalogID: catalog, isrc: nil, title: title, artist: "A", duration: length, albumID: nil)
+}
+let list = [pt("1", "a"), pt("2", "b"), pt("3", "c")]
+expect(comparePlaylist(expected: list, actual: list).exact, "same list is exact")
+expect(comparePlaylist(expected: [], actual: []).exact, "two empty lists are exact")
+let swapped = comparePlaylist(expected: list, actual: [list[0], list[2], list[1]])
+expect(swapped.firstDifference == 2 && swapped.missing.isEmpty && swapped.extra.isEmpty, "wrong order is found")
+let short = comparePlaylist(expected: list, actual: [list[0], list[2]])
+expect(short.firstDifference == 2 && short.missing == [1] && short.extra.isEmpty, "missing track is found")
+let long = comparePlaylist(expected: list, actual: list + [pt("4", "d")])
+expect(long.firstDifference == 4 && long.extra == [3], "extra track is found")
+expect(comparePlaylist(expected: [pt("1", "a", catalog: "7")], actual: [pt("x", "z", catalog: "7")]).rules == ["catalog ID": 1],
+       "a changed library ID still matches by catalog ID")
 
 if failures > 0 { print("\(failures) failed"); exit(1) }
 print("all passed")

@@ -82,7 +82,8 @@ enum MusicKitLibrary {
         var songRequestError: String?
     }
 
-    static func read(_ album: AlbumChoice) async throws -> Result {
+    /// The album and its tracks, as MusicKit items that can be put in a playlist.
+    static func load(_ album: AlbumChoice) async throws -> (album: Album, tracks: [Track], candidates: [AlbumCandidate], best: Int) {
         let found = try await albums(like: album)
         let candidates = found.map {
             AlbumCandidate(id: $0.id.rawValue, title: $0.title, artist: $0.artistName, count: $0.trackCount)
@@ -97,7 +98,11 @@ enum MusicKitLibrary {
             tracks += Array(next)
             batch = next
         }
+        return (full, tracks, candidates, best)
+    }
 
+    static func read(_ album: AlbumChoice) async throws -> Result {
+        let (item, tracks, candidates, best) = try await load(album)
         var songs: [MusicItemID: Song] = [:]
         var songRequestError: String?
         do {
@@ -120,7 +125,7 @@ enum MusicKitLibrary {
                              foundAsSong: song != nil, songPlayCount: song?.playCount,
                              songLastPlayed: song?.lastPlayedDate)
         }
-        return Result(album: candidates[best], albumCatalogID: catalogID(json(found[best].playParameters)),
+        return Result(album: candidates[best], albumCatalogID: catalogID(json(item.playParameters)),
                       candidates: candidates, tracks: readings, songRequestError: songRequestError)
     }
 
@@ -135,13 +140,13 @@ enum MusicKitLibrary {
     }
 
     /// PlayParameters is opaque but can be encoded, which shows the catalog ID it carries.
-    private static func json(_ parameters: PlayParameters?) -> JSONValue {
+    static func json(_ parameters: PlayParameters?) -> JSONValue {
         guard let parameters else { return .null }
         do { return try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(parameters)) }
         catch { return .string("could not encode: \(error)") }
     }
 
-    private static func catalogID(_ parameters: JSONValue) -> String? {
+    static func catalogID(_ parameters: JSONValue) -> String? {
         if let id = parameters["catalogId"].text { return id }
         if parameters["isLibrary"] == .bool(false) { return parameters["id"].text }
         return nil
@@ -150,54 +155,79 @@ enum MusicKitLibrary {
 
 // MARK: - Apple Music API
 
-/// Reads the same album through MusicKit's own Apple Music API access, to get the IDs MusicTrack stores.
+/// Lets a slow call fail with a clear message instead of hanging. Only for reads: a write that is given up on might
+/// still happen.
+func withTimeout<T: Sendable>(_ seconds: Double, _ what: String,
+                              _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { continuation in
+        let once = Once(continuation)
+        let task = Task {
+            do { once.finish(.success(try await work())) } catch { once.finish(.failure(error)) }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if once.finish(.failure(ProbeError("\(what) took longer than \(Int(seconds)) seconds"))) { task.cancel() }
+        }
+    }
+}
+
+private final class Once<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T, Error>?
+    init(_ continuation: CheckedContinuation<T, Error>) { self.continuation = continuation }
+
+    @discardableResult
+    func finish(_ result: Swift.Result<T, Error>) -> Bool {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(with: result)
+        return waiting != nil
+    }
+}
+
+/// Read-only access to the Apple Music API with MusicKit's own token, to get the IDs MusicTrack stores.
 enum AppleMusicAPI {
     struct Result {
-        var album: AlbumCandidate          // l.…
-        var albumCatalogID: String?
-        var albumRaw: JSONValue
-        var foundBy: String
-        var candidates: [AlbumCandidate]
+        var albums: JSONValue              // each l.… album the songs belong to, with its catalog ID
         var tracks: [APIReading]
     }
 
-    static func read(_ album: AlbumChoice) async throws -> Result {
-        var candidates: [AlbumCandidate] = []
-        var best: AlbumCandidate?
-        var foundBy = ""
-        let words = album.title.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
-        for term in [album.title, words.joined(separator: " ")] where best == nil {
-            let page = try await get("/v1/me/library/search",
-                                     ["term": term, "types": "library-albums", "limit": "25"])
-            candidates = page["results"]["library-albums"]["data"].items.compactMap(candidate)
-            if let i = bestCandidate(candidates, for: album) { best = candidates[i]; foundBy = "search \"\(term)\"" }
+    /// Asks for the songs by their i.… IDs. Searching by title hung on an album whose name search couldn't find.
+    static func read(songIDs: [String]) async throws -> Result {
+        guard !songIDs.isEmpty else { throw ProbeError("MusicKit gave no song IDs to ask for") }
+        var songs: [JSONValue] = []
+        for start in stride(from: 0, to: songIDs.count, by: 100) {
+            let ids = songIDs[start..<min(start + 100, songIDs.count)].joined(separator: ",")
+            songs += try await get("/v1/me/library/songs", ["ids": ids, "include": "catalog,albums"])["data"].items
         }
-        if best == nil {
-            candidates = try await all("/v1/me/library/albums", ["limit": "100"]).compactMap(candidate)
-            if let i = bestCandidate(candidates, for: album) { best = candidates[i]; foundBy = "full album list" }
-            candidates = candidates.filter { plain($0.title) == plain(album.title) }
+        let albumIDs = Set(songs.compactMap { $0["relationships"]["albums"]["data"].items.first?["id"].text })
+        var albums: [JSONValue] = []
+        for id in albumIDs.sorted() {
+            let raw = try await get("/v1/me/library/albums/\(id)", ["include": "catalog"])["data"].items.first ?? .null
+            albums.append(.object([
+                "id": .string(id), "title": raw["attributes"]["name"], "trackCount": raw["attributes"]["trackCount"],
+                "playParams": raw["attributes"]["playParams"],
+                "catalogID": .of(raw["relationships"]["catalog"]["data"].items.first?["id"].text),
+            ]))
         }
-        guard let best else {
-            throw ProbeError("The Apple Music API has no library album called \"\(album.title)\" (searched, then read the full list)")
-        }
-
-        let raw = try await get("/v1/me/library/albums/\(best.id)", ["include": "catalog"])["data"].items.first ?? .null
-        let tracks = try await all("/v1/me/library/albums/\(best.id)/tracks", ["include": "catalog", "limit": "100"])
-        return Result(
-            album: best,
-            albumCatalogID: raw["attributes"]["playParams"]["catalogId"].text
-                ?? raw["relationships"]["catalog"]["data"].items.first?["id"].text,
-            albumRaw: .object(["id": raw["id"], "playParams": raw["attributes"]["playParams"],
-                               "trackCount": raw["attributes"]["trackCount"],
-                               "catalogID": .of(raw["relationships"]["catalog"]["data"].items.first?["id"].text)]),
-            foundBy: foundBy, candidates: candidates, tracks: tracks.map(reading))
+        return Result(albums: .array(albums), tracks: songs.map(reading))
     }
 
-    private static func candidate(_ v: JSONValue) -> AlbumCandidate? {
-        guard let id = v["id"].text else { return nil }
-        let a = v["attributes"]
-        return AlbumCandidate(id: id, title: a["name"].text ?? "", artist: a["artistName"].text ?? "",
-                              count: a["trackCount"].number.map { Int($0) })
+    /// What Apple's server holds for a playlist: the version other devices get.
+    static func playlist(id: String) async throws -> (attributes: JSONValue, tracks: [APIReading]) {
+        let raw = try await get("/v1/me/library/playlists/\(id)", [:])["data"].items.first ?? .null
+        var tracks: [APIReading] = []
+        var seen: Set<String> = []
+        var next: String? = "/v1/me/library/playlists/\(id)/tracks"
+        while let page = next {
+            guard seen.insert(page).inserted else { throw ProbeError("The server repeated page \(page)") }
+            let body = try await get(page, ["include": "catalog", "limit": "100"])
+            tracks += body["data"].items.map(reading)
+            next = body["next"].text
+        }
+        return (raw["attributes"], tracks)
     }
 
     private static func reading(_ v: JSONValue) -> APIReading {
@@ -210,18 +240,7 @@ enum AppleMusicAPI {
                           duration: a["durationInMillis"].number.map { $0 / 1000 }, playParams: a["playParams"])
     }
 
-    /// Follows "next" to the last page. The parameters are added again because "next" can leave some out.
-    private static func all(_ path: String, _ query: [String: String]) async throws -> [JSONValue] {
-        var result: [JSONValue] = []
-        var next: String? = path
-        while let page = next {
-            let body = try await get(page, query)
-            result += body["data"].items
-            next = body["next"].text
-        }
-        return result
-    }
-
+    /// One GET, tried twice if the answer is empty. Each try is logged with its status, size and time.
     private static func get(_ path: String, _ query: [String: String]) async throws -> JSONValue {
         guard var parts = URLComponents(string: "https://api.music.apple.com" + path) else {
             throw ProbeError("Bad address \(path)")
@@ -230,9 +249,19 @@ enum AppleMusicAPI {
         for (name, value) in query.sorted(by: { $0.key < $1.key }) where !items.contains(where: { $0.name == name }) {
             items.append(URLQueryItem(name: name, value: value))
         }
-        parts.queryItems = items
+        if !items.isEmpty { parts.queryItems = items }
         guard let url = parts.url else { throw ProbeError("Bad address \(path)") }
-        let response = try await MusicDataRequest(urlRequest: URLRequest(url: url)).response()
-        return try JSONDecoder().decode(JSONValue.self, from: response.data)
+        for attempt in 1...2 {
+            let start = Date()
+            let response = try await withTimeout(30, "Apple Music API \(path)") {
+                try await MusicDataRequest(urlRequest: URLRequest(url: url, timeoutInterval: 25)).response()
+            }
+            let status = response.urlResponse.statusCode
+            let milliseconds = Int(Date().timeIntervalSince(start) * 1000)
+            await LogStore.shared.add("api", "GET \(path): status \(status), \(response.data.count) bytes, \(milliseconds) ms, try \(attempt)")
+            if !response.data.isEmpty { return try JSONDecoder().decode(JSONValue.self, from: response.data) }
+            if attempt == 1 { try await Task.sleep(for: .seconds(2)) }
+        }
+        throw ProbeError("Apple Music API \(path) answered with no data twice")
     }
 }

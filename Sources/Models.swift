@@ -172,7 +172,9 @@ extension MPReading {
 }
 extension MKReading {
     var matchKey: MatchKey {
-        MatchKey(ids: [id], catalogIDs: Set([catalogID].compactMap { $0 }), isrc: isrc, title: title,
+        // musicKit_persistentID is undocumented but was MediaPlayer's persistentID in all 254 readings of build 5.2.
+        MatchKey(ids: Set([id, playParameters["musicKit_persistentID"].text].compactMap { $0 }),
+                 catalogIDs: Set([catalogID].compactMap { $0 }), isrc: isrc, title: title,
                  disc: disc, track: track, duration: duration)
     }
 }

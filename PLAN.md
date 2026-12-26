@@ -1,6 +1,6 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 works on the phone, with three small checks open.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 built, waiting for tests on the phone.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -91,7 +91,7 @@ Sources/
   ProbeApp.swift                 app and tabs
   Access.swift                   MusicKit and media library permission
   Library.swift                  finds albums in both frameworks, matches tracks
-  PlaylistScreen.swift  PlaylistGuard.swift
+  PlaylistScreen.swift  PlaylistGuard.swift  PlaylistLogic.swift
   CountsScreen.swift  Snapshots.swift
   PlaybackScreen.swift
   LogStore.swift  LogScreen.swift
@@ -263,7 +263,11 @@ no catalog version, which questions 1 and 3 depend on.
 - A play on another device reached the iPhone between 60 and 119 minutes later.
 - One Apple Music API request returned an empty body; a later one worked.
 
-Open: Read IDs for AT&T Park, the second device's play in test 7, and what differed between the two tries of test 4.
+- Skipping near the end counted as a play. Pausing near the end changed nothing. Dragging forward and letting the
+  track finish also counted as a play, so a count doesn't prove the whole track was heard.
+
+Open: Read IDs for AT&T Park (it hung in build 5.2; build 0.3 asks by song ID instead, with a time limit), and the
+iPad's play in test 7. The delayed play that did arrive came from the Mac.
 
 ### 3. Playlist (question 1)
 **Done when** you have run the playlist script below. Installing this build over milestone 2 is not the update test;
@@ -299,9 +303,11 @@ minute after each play, and take another if nothing changed.
 If test 1 fails and test 2 works, AutoMix is a real limit for you, as you normally leave it on.
 
 ### Playlist
-1. Create it with all three albums. Compare.
-2. Remove the middle album. Compare: are the rest in order?
-3. Empty it, then refill it. Compare both times.
+The app compares by itself after every change, with both MusicKit and MediaPlayer.
+
+1. Create it, then add all three albums with **edit**. AT&T Park goes in the middle.
+2. Remove the middle album: are the rest in order? Then reverse the album order.
+3. Empty it, then refill it. Add the last album with **add** instead of edit.
 4. Close and reopen the app, then edit.
 5. Check the iPad and Mac: do the removals show, and how long did they take?
 6. Library check: is every song still in your library?

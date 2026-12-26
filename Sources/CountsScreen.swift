@@ -49,10 +49,11 @@ final class CountsModel: ObservableObject {
         guard let album else { return }
         await run("Reading Apple Music API IDs") {
             _ = try await self.read(album)
-            let api = try await AppleMusicAPI.read(album)
+            let mkTracks = self.rows.compactMap(\.mk) + self.unmatched
+            self.log.add("ids", "Asking Apple for \(mkTracks.count) songs of \(album.title)")
+            let api = try await AppleMusicAPI.read(songIDs: mkTracks.map(\.id))
             let apiKeys = api.tracks.map(\.matchKey)
             let fromMP = matchTracks(self.rows.map(\.mp.matchKey), apiKeys)
-            let mkTracks = self.rows.compactMap(\.mk) + self.unmatched
             let fromMK = matchTracks(mkTracks.map(\.matchKey), apiKeys)
 
             self.apiIDs = [:]
@@ -64,7 +65,9 @@ final class CountsModel: ObservableObject {
                     .sorted().joined(separator: ", ")
             }
             self.idSummary = [
-                "API album \(api.album.id), catalog album \(api.albumCatalogID ?? "none"), found by \(api.foundBy)",
+                "API albums: " + api.albums.items.map {
+                    "\($0["id"].text ?? "?"), catalog \($0["catalogID"].text ?? "none")"
+                }.joined(separator: "; "),
                 "Tracks: MediaPlayer \(self.rows.count), MusicKit \(mkTracks.count), API \(api.tracks.count)",
                 "Catalog ID: MediaPlayer \(self.rows.filter { $0.mp.catalogID != nil }.count), "
                     + "MusicKit \(mkTracks.filter { $0.catalogID != nil }.count), "
@@ -81,8 +84,8 @@ final class CountsModel: ObservableObject {
                 })
             }
             self.log.add("ids", "IDs for \(album.title)\n" + self.idSummary.joined(separator: "\n"), .object([
-                "albumPersistentID": .string(album.id), "apiAlbum": api.albumRaw,
-                "apiCandidates": .array(api.candidates.map(\.json)), "apiTracks": .array(api.tracks.map(\.json)),
+                "albumPersistentID": .string(album.id), "apiAlbums": api.albums,
+                "apiTracks": .array(api.tracks.map(\.json)),
                 "tracks": .array(self.rows.map(\.json)), "unmatchedMusicKit": .array(self.unmatched.map(\.json)),
                 "musicKitError": .of(self.musicKitError),
                 "mediaPlayerToAPI": pairs(self.rows.map(\.mp.persistentID), fromMP),
