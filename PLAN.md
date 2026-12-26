@@ -1,6 +1,6 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 built, waiting for tests on the phone.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 tested, update and reinstall tests still to come.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -260,18 +260,43 @@ no catalog version, which questions 1 and 3 depend on.
 - `playParameters` in MusicKit carries both the `i.` ID and MediaPlayer's `persistentID` (all 254 track readings), and
   the `i.` ID equals the Apple Music API's. Apple doesn't document this.
 - In Airplane Mode, MediaPlayer listed only the downloaded track. A missing track must never be read as "removed".
-- A play on another device reached the iPhone between 60 and 119 minutes later.
+- Two plays on the Mac reached the iPhone with both count and date. The first took 60 to 119 minutes. The second ended
+  Dec 26 at 11:33:31, was absent at 12:19:09 and present at 13:16:01; the library last changed at 12:56:44, so it
+  probably took 46 to 83 minutes.
+- No play on the iPad has raised a count on the iPhone yet, in three tries. "For Free?", noted as played at 11:26:55 on
+  Dec 26, was still missing at 13:16:01. For Papercut the new date arrived within two minutes, but the count stayed at 4.
+  The Dec 25 play hadn't shown up 12 hours later, and which track it was isn't known. Cause unknown.
 - One Apple Music API request returned an empty body; a later one worked.
 
 - Skipping near the end counted as a play. Pausing near the end changed nothing. Dragging forward and letting the
   track finish also counted as a play, so a count doesn't prove the whole track was heard.
 
-Open: Read IDs for AT&T Park (it hung in build 5.2; build 0.3 asks by song ID instead, with a time limit), and the
-iPad's play in test 7. The delayed play that did arrive came from the Mac.
+Read IDs for AT&T Park hung in build 5.2 and took 1.2 seconds in version 0.3. All 21 songs have an `i.` ID that matches
+MusicKit's, and none has a catalog ID or ISRC.
+
+Open: why iPad plays aren't counted on the iPhone. On Dec 26, after the 13:16 export, the Mac also showed 0 plays
+for "For Free?", and the iPad had Sync Library and Use Listening History on. So the iPhone isn't the only device missing
+it. Next check: another reading on the iPhone on Dec 27.
 
 ### 3. Playlist (question 1)
 **Done when** you have run the playlist script below. Installing this build over milestone 2 is not the update test;
 that needs a playlist made by an earlier build, so it happens when milestone 4 arrives.
+
+**Result, 2026-12-26:** script steps 1 to 6 run on version 0.3, build 7.1. One run, on iOS 27.4 beta (24D5036l).
+
+- All nine `edit` calls left exactly the expected tracks in the expected order, in MusicKit and MediaPlayer: adding,
+  removing the middle album, reversing, emptying, refilling, and removing after a relaunch. Each took 1.3 to 3.1 seconds.
+- AT&T Park's library-only songs worked like the others.
+- **`add` with an album object is not safe for syncing.** Hybrid Theory should have added the 60 tracks in the library.
+  It added 80, including all 20 of disc 2, which isn't in the library. The next `edit` removed them.
+- Apple's server matched exactly 8 seconds after the last edit. The iPad and Mac showed the right two albums in the right
+  order when checked 2.5 and 3 minutes after it. How long they took wasn't measured.
+- All 97 library songs used were still in the library, and its size was unchanged at 60,236 songs. So the 20 extra songs
+  don't seem to have been added to it.
+- Apple's API marked the new playlist `isPublic: true`. The app didn't ask for that.
+
+Still to test: editing after a TestFlight update, and after deleting and reinstalling the app.
+`testflight` run: 2 min 21 s. The app was open 25 minutes after the upload finished.
 
 ### 4. Playback (question 3)
 **Done when** you have run the playback script, and the playlist update test.
