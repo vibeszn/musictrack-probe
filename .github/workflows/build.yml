@@ -33,7 +33,7 @@ jobs:
       - name: Test the matching, comparing and safety logic
         run: |
           mkdir -p build
-          xcrun --sdk macosx swiftc Sources/Models.swift Sources/PlaylistLogic.swift ci/test/main.swift -o build/logic-test
+          xcrun --sdk macosx swiftc Sources/Models.swift Sources/PlaylistLogic.swift Sources/PlaybackLogic.swift ci/test/main.swift -o build/logic-test
           build/logic-test
       - name: Compile without signing
         run: |

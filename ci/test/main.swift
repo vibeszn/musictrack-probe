@@ -1,4 +1,4 @@
-// Checks the matching and comparing logic. Run by the check job: swiftc Sources/Models.swift Sources/PlaylistLogic.swift ci/test/main.swift
+// Checks the matching and comparing logic. Run by the check job: swiftc Sources/Models.swift Sources/PlaylistLogic.swift Sources/PlaybackLogic.swift ci/test/main.swift
 import Foundation
 
 var failures = 0
@@ -89,6 +89,26 @@ let long = comparePlaylist(expected: list, actual: list + [pt("4", "d")])
 expect(long.firstDifference == 4 && long.extra == [3], "extra track is found")
 expect(comparePlaylist(expected: [pt("1", "a", catalog: "7")], actual: [pt("x", "z", catalog: "7")]).rules == ["catalog ID": 1],
        "a changed library ID still matches by catalog ID")
+
+// Expected queue
+func q(_ ids: String...) -> [QueueTrack] { ids.map { QueueTrack(id: $0, title: "t" + $0) } }
+var queue = ExpectedQueue()
+queue.play(q("1", "2", "3"))
+expect(queue.started("1") == "as expected, 1 of 3", "play starts at track 1")
+queue.next(q("8", "9"), current: "1")
+expect(queue.tracks.map(\.id) == ["1", "8", "9", "2", "3"], "next goes after the current song")
+queue.end(q("5"), current: "8")
+expect(queue.tracks.map(\.id) == ["1", "8", "9", "2", "3", "5"] && queue.at == 1, "end goes last, and the position follows")
+expect(queue.started("8") == "still 2 of 6", "the same song isn't counted twice")
+expect(queue.started("2").hasPrefix("JUMPED from 2 to 4"), "a jump is reported")
+expect(queue.started("77").hasPrefix("NOT in"), "a foreign song is reported")
+queue.next(q("8"), current: "77")
+expect(queue.tracks.map(\.id) == ["8"] && queue.started("8") == "as expected, 1 of 1", "after a foreign song only our block is known")
+queue.play(q("1"))
+queue.next(q("1"), current: "1")
+expect(queue.started("1") == "still 1 of 2", "a repeated album doesn't break the position")
+queue.play([])
+expect(queue.started(nil) == "nothing is playing" && queue.started("1") == "no expected queue", "an empty queue is safe")
 
 if failures > 0 { print("\(failures) failed"); exit(1) }
 print("all passed")

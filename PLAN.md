@@ -1,6 +1,7 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 tested, update and reinstall tests still to come.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 tested, update and reinstall tests still to come;
+milestone 4 built, not yet tested on the phone.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -69,7 +70,11 @@ and you must confirm the playlist on screen. If two match, it stops.
 - A test label and an AutoMix on/off switch, which you set by hand because the app can't read that setting.
 
 ### 3. Playback
-- Play an album from track 1; play an album next; add several albums in order.
+- Play an album from track 1; play an album next; add several albums in order; replace the queue with several albums.
+- It sends the library's own tracks. A switch sends MusicKit's album object instead, because in the playlist test that
+  brought in 20 songs that aren't in the library.
+- The app predicts the queue and logs whether each song that starts is the one that should come next.
+- Play turns shuffle off in the Music app, or track 1 might not come first.
 - "Next" and "add" each have two buttons: MusicKit `insert`, and MediaPlayer `prepend`/`append`.
 - After each action the app asks what the Music app's queue shows: **Right**, **Wrong** or a note. Apps can't read
   that queue.
@@ -93,7 +98,7 @@ Sources/
   Library.swift                  finds albums in both frameworks, matches tracks
   PlaylistScreen.swift  PlaylistGuard.swift  PlaylistLogic.swift
   CountsScreen.swift  Snapshots.swift
-  PlaybackScreen.swift
+  PlaybackScreen.swift  PlaybackLogic.swift
   LogStore.swift  LogScreen.swift
   Models.swift                   readings, track matching and snapshot comparison
   BackgroundRefresh.swift        milestone 5
@@ -342,14 +347,23 @@ The app compares by itself after every change, with both MusicKit and MediaPlaye
 If a step fails with all three albums, repeat it without AT&T Park. That shows whether library-only songs caused it.
 
 ### Playback
-1. Play To Pimp a Butterfly from track 1.
-2. While it plays, add AT&T Park to play next, with each method.
-3. Add the other two albums in order, with each method.
-4. Play AT&T Park from track 1.
-5. Force-quit the probe mid-song: does the music continue, and does it reach the next track?
-6. Repeat step 2 with nothing playing.
+First repeat the playlist update test: remove an album in 0.4 from the playlist that 0.3 made.
 
-If adding to the queue fails, one more test: replace the whole queue with several albums at once.
+Then run steps 1 to 5 with MusicKit, and again with MediaPlayer. Answer Right or Wrong after each action. Put the three
+albums in the Playback list in this order: To Pimp a Butterfly, AT&T Park, Hybrid Theory.
+
+1. Play To Pimp a Butterfly.
+2. Next on AT&T Park. Skip once in the Music app: Creeping Death should start.
+3. End on Hybrid Theory.
+4. Play on AT&T Park.
+5. Play all in order.
+
+Once each:
+
+6. With MusicKit and the album object on, play Hybrid Theory: does disc 2 (Reanimation) appear?
+7. Play AT&T Park, then force-quit the probe mid-song. Does the music continue and reach the next track? Reopen the
+   probe afterwards so it logs the song.
+8. Stop the music and force-quit the Music app, then use Next on AT&T Park.
 
 ## Time and cost
 

@@ -29,21 +29,25 @@ enum MediaPlayerLibrary {
         }.value
     }
 
-    /// Reads the album again each time, so counts aren't left over from an earlier read.
-    static func tracks(albumID: String) async throws -> [MPReading] {
+    /// The album's songs in track order, as items the player accepts.
+    static func items(albumID: String) async throws -> [MPMediaItem] {
         guard let id = UInt64(albumID) else { throw ProbeError("Bad album ID \(albumID)") }
         return await Task.detached {
             let query = MPMediaQuery.songs()
             query.addFilterPredicate(MPMediaPropertyPredicate(value: NSNumber(value: id),
                                                               forProperty: MPMediaItemPropertyAlbumPersistentID))
-            return (query.items ?? []).map { item in
-                MPReading(persistentID: String(item.persistentID), storeID: item.playbackStoreID,
-                          title: item.title ?? "", artist: item.artist ?? "", disc: item.discNumber,
-                          track: item.albumTrackNumber, duration: item.playbackDuration, playCount: item.playCount,
-                          skipCount: item.skipCount, lastPlayed: item.lastPlayedDate, isCloudItem: item.isCloudItem)
-            }
-            .sorted { ($0.disc, $0.track) < ($1.disc, $1.track) }
+            return (query.items ?? []).sorted { ($0.discNumber, $0.albumTrackNumber) < ($1.discNumber, $1.albumTrackNumber) }
         }.value
+    }
+
+    /// Reads the album again each time, so counts aren't left over from an earlier read.
+    static func tracks(albumID: String) async throws -> [MPReading] {
+        try await items(albumID: albumID).map { item in
+            MPReading(persistentID: String(item.persistentID), storeID: item.playbackStoreID,
+                      title: item.title ?? "", artist: item.artist ?? "", disc: item.discNumber,
+                      track: item.albumTrackNumber, duration: item.playbackDuration, playCount: item.playCount,
+                      skipCount: item.skipCount, lastPlayed: item.lastPlayedDate, isCloudItem: item.isCloudItem)
+        }
     }
 }
 
@@ -155,8 +159,8 @@ enum MusicKitLibrary {
 
 // MARK: - Apple Music API
 
-/// Lets a slow call fail with a clear message instead of hanging. Only for reads: a write that is given up on might
-/// still happen.
+/// Lets a slow call fail with a clear message instead of hanging. Never for library writes: one that is given
+/// up on might still happen.
 func withTimeout<T: Sendable>(_ seconds: Double, _ what: String,
                               _ work: @escaping @Sendable () async throws -> T) async throws -> T {
     try await withCheckedThrowingContinuation { continuation in
