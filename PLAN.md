@@ -1,7 +1,7 @@
 # MusicTrack Probe: plan
 
 Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 tested, reinstall test still to come;
-milestone 4 tested 2026-12-26.
+milestone 4 tested 2026-12-26; milestone 5 skipped.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -327,11 +327,11 @@ read the Music app's full queue, so "right" means the user compared it by eye. T
 | Play 97 tracks | 5.1 s | 0.4 s |
 
 - MediaPlayer's `prepend` and `append` return at once and report no errors, so a failure would be silent.
-- The album object was quick (0.2 to 0.6 s). It was marked right for Hybrid Theory as 60 tracks ending in SuperXero, but
-  the answer didn't mention disc 2 separately. The playlist test's `add` did bring disc 2 in, so library tracks are safer.
-- Force-quitting the probe: 86 seconds after AT&T Park started, a fresh launch found the second song current. The queue
-  outlived the app. The first song lasts 6 min 44 s, so it didn't end by itself: a natural change of song with the probe
-  closed isn't shown by this log.
+- The album object was quick (0.2 to 0.6 s). For Hybrid Theory it queued only the library's 60 tracks: the user saw no
+  Reanimation tracks. The playlist test's `add` did bring them in, so library tracks are still the safer choice.
+- Force-quitting the probe: 86 seconds after AT&T Park started, a fresh launch found the second song current. The user
+  had scrubbed to about 15 seconds before the end, and says the music kept playing with the probe closed. So the queue
+  outlives the app and moves on by itself.
 - Next after stopping the music: accepted and marked right. The Music app still had its old song and queue. Next doesn't
   start playback. The log can't show whether the Music app had been force-quit.
 - Just after a skip, MusicKit can still name the old song while MediaPlayer names the new one.
@@ -339,9 +339,9 @@ read the Music app's full queue, so "right" means the user compared it by eye. T
 
 `testflight` run: 2 min 46 s. The app was opened 27 minutes after the upload job finished.
 
-### 5. Background refresh (optional)
-Asks iOS for a refresh about every hour and logs each real run. Leave it for 3 to 5 days without force-quitting the
-app. It doesn't hold up RESULTS.md: if you want results sooner, they can be added afterwards.
+### 5. Background refresh (optional): skipped
+Skipped by the user's decision on 2026-12-26: none of the three questions depends on it. Whether iOS runs a background
+refresh often enough to be useful stays untested.
 
 ### 6. RESULTS.md
 Written from your exported logs. No further build.
