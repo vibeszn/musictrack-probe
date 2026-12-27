@@ -1,7 +1,7 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 tested, reinstall test still to come;
-milestone 4 tested 2026-12-26; milestone 5 skipped.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 done 2026-12-27;
+milestone 4 done 2026-12-26; milestone 5 skipped; milestone 6 written, see RESULTS.md.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -20,7 +20,7 @@ control. It never contacts the MusicTrack server and never edits a playlist it d
 | MusicKit token | Automatic. No MusicKit `.p8` in the app, repository or secrets |
 | Dependencies | None in the app |
 
-**Test devices:** iPhone 18 Pro Max (iOS 27.4 beta, 24D5036l, since milestone 2) and iPad Pro 13-inch M4 (beta, version to confirm), MacBook Pro M4 Pro
+**Test devices:** iPhone 18 Pro Max (iOS 27.4 beta, 24D5036l, since milestone 2) and iPad Pro 13-inch M4 (iOS 27.4 beta), MacBook Pro M4 Pro
 (release macOS, Music app only). AutoMix on, crossfade off, Use Listening History on.
 
 **Beta caveat:** a failure on a beta could be a beta bug. Every log records the iOS build, and RESULTS.md will mark
@@ -281,7 +281,8 @@ MusicKit's, and none has a catalog ID or ISRC.
 
 Open: why iPad plays aren't counted on the iPhone. On Dec 26, after the 13:16 export, the Mac also showed 0 plays
 for "For Free?", and the iPad had Sync Library and Use Listening History on. So the iPhone isn't the only device missing
-it. The Dec 27 reading was unchanged, so iPad plays count as unreliable on this setup.
+it. The Dec 27 reading on the iPhone was unchanged, but the user then saw 1 play on the Mac. So the iPad's play did
+reach another device, late, and wasn't on the iPhone at the last reading. iPad plays count as unreliable on this setup.
 
 "Wesley's Theory" was skipped twice in the playback test, about 71 and 28 seconds in, and its `skipCount` stayed at 4 in
 the Dec 27 reading. So a skip that late may not count. One track, not tested on purpose.
@@ -306,7 +307,11 @@ that needs a playlist made by an earlier build, so it happens when milestone 4 a
 - **After a TestFlight update:** version 0.4, build 9.3, removed an album from the playlist that 0.3 made. Exact match
   in both frameworks, 2.0 seconds.
 
-Still to test: editing after deleting and reinstalling the app.
+- **After deleting and reinstalling the app (Dec 27, same build):** the app found the playlist, with the same ID, and
+  `edit` replaced its contents with AT&T Park. Exact match, 21 tracks, 1.9 seconds.
+- **`add` with the album object, repeated:** the same 20 Reanimation tracks came in again (101 tracks instead of 81). The
+  next `edit` removed them. They had the same `persistentID`s as the first time but new `i.` IDs.
+
 `testflight` run: 2 min 21 s. The app was open 25 minutes after the upload finished.
 
 ### 4. Playback (question 3)
