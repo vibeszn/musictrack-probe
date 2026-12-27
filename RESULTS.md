@@ -66,8 +66,9 @@ The clearest iPad case is "For Free?", played on December 26 at 11:26. The iPhon
 day, almost 14 hours later, while the Mac was then seen showing 1. So the play did reach another device. Another iPad
 play updated the track's last-played date on the iPhone within two minutes, but not its count. The cause is unknown.
 
-**MusicKit and MediaPlayer agree.** Play counts and dates matched in every comparison, and MusicKit's values weren't
-missing. MusicKit has no skip count, and rounds dates down to the second.
+**MusicKit and MediaPlayer agree.** Play counts matched in all 3,806 readings. Dates matched to the second, except one
+old date that was a second apart, so compare dates with a little slack. MusicKit has no skip count and drops fractions
+of a second.
 
 ### Matching tracks to MusicTrack
 
