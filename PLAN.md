@@ -269,7 +269,7 @@ no catalog version, which questions 1 and 3 depend on.
   Dec 26 at 11:33:31, was absent at 12:19:09 and present at 13:16:01; the library last changed at 12:56:44, so it
   probably took 46 to 83 minutes.
 - No play on the iPad has raised a count on the iPhone yet, in three tries. "For Free?", noted as played at 11:26:55 on
-  Dec 26, was still missing at 13:16:01. For Papercut the new date arrived within two minutes, but the count stayed at 4.
+  Dec 26, was still missing at 13:16:01, and at 01:18:55 on Dec 27, almost 14 hours after the play. For Papercut the new date arrived within two minutes, but the count stayed at 4.
   The Dec 25 play hadn't shown up 12 hours later, and which track it was isn't known. Cause unknown.
 - One Apple Music API request returned an empty body; a later one worked.
 
@@ -281,7 +281,10 @@ MusicKit's, and none has a catalog ID or ISRC.
 
 Open: why iPad plays aren't counted on the iPhone. On Dec 26, after the 13:16 export, the Mac also showed 0 plays
 for "For Free?", and the iPad had Sync Library and Use Listening History on. So the iPhone isn't the only device missing
-it. Next check: another reading on the iPhone on Dec 27.
+it. The Dec 27 reading was unchanged, so iPad plays count as unreliable on this setup.
+
+"Wesley's Theory" was skipped twice in the playback test, about 71 and 28 seconds in, and its `skipCount` stayed at 4 in
+the Dec 27 reading. So a skip that late may not count. One track, not tested on purpose.
 
 ### 3. Playlist (question 1)
 **Done when** you have run the playlist script below. Installing this build over milestone 2 is not the update test;
