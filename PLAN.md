@@ -281,8 +281,7 @@ MusicKit's, and none has a catalog ID or ISRC.
 
 Open: why iPad plays aren't counted on the iPhone. On Dec 26, after the 13:16 export, the Mac also showed 0 plays
 for "For Free?", and the iPad had Sync Library and Use Listening History on. So the iPhone isn't the only device missing
-it. The Dec 27 reading on the iPhone was unchanged, but the user then saw 1 play on the Mac. So the iPad's play did
-reach another device, late, and wasn't on the iPhone at the last reading. iPad plays count as unreliable on this setup.
+it. On Dec 27 the iPhone and the Mac both still showed 0, so iPad plays count as unreliable on this setup.
 
 "Wesley's Theory" was skipped twice in the playback test, about 71 and 28 seconds in, and its `skipCount` stayed at 4 in
 the Dec 27 reading. So a skip that late may not count. One track, not tested on purpose.

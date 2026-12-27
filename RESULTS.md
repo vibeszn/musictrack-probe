@@ -63,8 +63,9 @@ plays on other devices arrive late or not at all.
 | Three plays on the iPad | None raised a count on the iPhone |
 
 The clearest iPad case is "For Free?", played on December 26 at 11:26. The iPhone still showed 0 plays at 01:18 the next
-day, almost 14 hours later, while the Mac was then seen showing 1. So the play did reach another device. Another iPad
-play updated the track's last-played date on the iPhone within two minutes, but not its count. The cause is unknown.
+day, almost 14 hours later, and the Mac also showed 0 that day (confirmed by eye). So the play wasn't seen on either
+device, and the iPhone isn't the only one missing it. Another iPad play updated the track's last-played date on the
+iPhone within two minutes, but not its count. The cause is unknown, and the iPad's own count wasn't checked.
 
 **MusicKit and MediaPlayer agree.** Play counts matched in all 3,806 readings. Dates matched to the second, except one
 old date that was a second apart, so compare dates with a little slack. MusicKit has no skip count and drops fractions
