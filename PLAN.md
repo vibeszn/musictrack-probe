@@ -1,7 +1,7 @@
 # MusicTrack Probe: plan
 
-Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 tested, update and reinstall tests still to come;
-milestone 4 built, not yet tested on the phone.
+Status: **approved 2026-12-24**; milestone 1 done 2026-12-25; milestone 2 done; milestone 3 tested, reinstall test still to come;
+milestone 4 tested 2026-12-26.
 
 A throwaway iOS app that answers three questions on a real iPhone: playlist sync, play and skip counts, and playback
 control. It never contacts the MusicTrack server and never edits a playlist it didn't create.
@@ -300,11 +300,44 @@ that needs a playlist made by an earlier build, so it happens when milestone 4 a
   don't seem to have been added to it.
 - Apple's API marked the new playlist `isPublic: true`. The app didn't ask for that.
 
-Still to test: editing after a TestFlight update, and after deleting and reinstalling the app.
+- **After a TestFlight update:** version 0.4, build 9.3, removed an album from the playlist that 0.3 made. Exact match
+  in both frameworks, 2.0 seconds.
+
+Still to test: editing after deleting and reinstalling the app.
 `testflight` run: 2 min 21 s. The app was open 25 minutes after the upload finished.
 
 ### 4. Playback (question 3)
 **Done when** you have run the playback script, and the playlist update test.
+
+**Result, 2026-12-26:** the whole script run on version 0.4, build 9.3. One run, on iOS 27.4 beta (24D5036l). Apps can't
+read the Music app's full queue, so "right" means the user compared it by eye. The log confirms the songs that started.
+
+- All 13 actions were accepted without an error, and the user marked all 13 right: Play, Next, End and Play all in order
+  with MusicKit, the same with MediaPlayer, and three with MusicKit's album object.
+- After each Next, skipping once in the Music app started Creeping Death, as predicted.
+- AT&T Park's library-only songs worked with every method.
+- Speed, including reading the album from the library:
+
+| Action | MusicKit, library tracks | MediaPlayer |
+|---|---|---|
+| Play 16 tracks | 1.5 s | 0.4 s |
+| Next, 21 tracks | 1.0 s | 0.03 s, not confirmed by the framework |
+| End, 60 tracks | 2.9 s | 0.07 s, not confirmed by the framework |
+| Play 21 tracks | 1.2 s | 0.2 s |
+| Play 97 tracks | 5.1 s | 0.4 s |
+
+- MediaPlayer's `prepend` and `append` return at once and report no errors, so a failure would be silent.
+- The album object was quick (0.2 to 0.6 s). It was marked right for Hybrid Theory as 60 tracks ending in SuperXero, but
+  the answer didn't mention disc 2 separately. The playlist test's `add` did bring disc 2 in, so library tracks are safer.
+- Force-quitting the probe: 86 seconds after AT&T Park started, a fresh launch found the second song current. The queue
+  outlived the app. The first song lasts 6 min 44 s, so it didn't end by itself: a natural change of song with the probe
+  closed isn't shown by this log.
+- Next after stopping the music: accepted and marked right. The Music app still had its old song and queue. Next doesn't
+  start playback. The log can't show whether the Music app had been force-quit.
+- Just after a skip, MusicKit can still name the old song while MediaPlayer names the new one.
+- Not tested: Next on a completely empty queue, and Play with shuffle already on.
+
+`testflight` run: 2 min 46 s. The app was opened 27 minutes after the upload job finished.
 
 ### 5. Background refresh (optional)
 Asks iOS for a refresh about every hour and logs each real run. Leave it for 3 to 5 days without force-quitting the
